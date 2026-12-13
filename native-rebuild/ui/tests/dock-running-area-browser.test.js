@@ -132,13 +132,13 @@ test('Dock running-area switch uses the real page, acknowledgement and saved sta
           'the compact option row has no explanatory subtitle');
         const optionBox=await toggle.evaluate(button=>{const frame=getComputedStyle(button.closest('.settings-group__body'));
           return {radius:frame.borderRadius,background:frame.backgroundColor,checked:getComputedStyle(button).backgroundColor};});
-        assert.equal(optionBox.radius,'14px');
+        assert.equal(optionBox.radius,'18px');
         assert.equal(optionBox.background,'rgb(25, 27, 32)');
         assert.equal(optionBox.checked,'rgb(91, 123, 234)');
         const groups=await page.locator('[data-settings-scope="dock"] .settings-group__body').evaluateAll(boxes=>boxes.map(box=>
           [...box.querySelectorAll('[data-action],[data-dock-material],[data-dock-summon-shortcut]')].map(control=>
             control.dataset.action||control.dataset.dockMaterial||'shortcut')));
-        assert.deepEqual(groups,[['liquid-glass','frosted-glass','none'],['dock-animation','dock-animateRestore','dock-animateLaunch','dock-animateClose'],['dock-launchpad-enabled'],['dock-show-start-menu','dock-show-running','dock-system-tray'],
+        assert.deepEqual(groups,[['liquid-glass','frosted-glass','acrylic','none'],['dock-animation','dock-animateRestore','dock-animateLaunch','dock-animateClose'],['dock-launchpad-enabled'],['dock-show-start-menu','dock-show-running','dock-system-tray','dock-show-notification-area'],
           ['dock-summon-enabled','shortcut','dock-summon-clear']]);
         const motion=page.locator('[data-action="dock-animation"]');
         const options=page.locator('[data-dock-animation-options]');

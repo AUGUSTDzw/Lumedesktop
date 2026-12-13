@@ -22,14 +22,6 @@
 
 更早版本的开发变更见 [`CHANGELOG.md`](CHANGELOG.md)。
 
-## 软件展示
-
-![Lume 桌面组件、启动台与 Dock 界面](showcase/lume-desktop-software-overview.png)
-
-![Lume Dock 交互演示](showcase/lume-desktop-dock-motion.gif)
-
-![Lume 桌面界面交互演示](showcase/lume-desktop-wide-motion.gif)
-
 ## 目录
 
 | 入口 | 内容 |
@@ -56,7 +48,7 @@ AGPL-3.0 第 7 条允许保留商标条款：本授权不包括使用 “Lume”
 
 - Folia Major（AGPL-3.0）：音乐界面的可视化、歌词特效、背景与材质，以及在线音乐协议。
 - Mineradio（GPL-3.0）：星河粒子特效（经 Folia 移植）。
-- TranslucentTB 2026.2（GPL-3.0）：Windows 11 任务栏核心，源码与 Lume 补丁见
+- TranslucentTB 2026.1（GPL-3.0）：Windows 11 任务栏核心，源码与 Lume 补丁见
   `native-rebuild/vendor/taskbar-runtime/2026.1/`。
 - 以及 Three.js、PixiJS、React、Tiptap、KaTeX、lunar-javascript、OpenCC、nlohmann/json 等宽松许可的库。
 

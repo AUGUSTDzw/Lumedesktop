@@ -34,7 +34,7 @@ struct Probe {
     std::filesystem::path preferences;
     std::vector<std::string> pinned;
     unsigned phase=0,snapshots=0,savedOff=0,savedOn=0;
-    bool initialDefault=false,reopenedDisabled=false,summonOnly=false,summonFinished=false;
+    bool initialDefault=false,reopenedDisabled=false,summonOnly=false,summonFinished=false,acrylicOnly=false,acrylicSaved=false;
     bool enabled=false,showRunning=true,controlCenter=false;
     std::size_t visibleItems=0,pinnedCount=0;
     ULONGLONG deadline=0,closedAt=0;
@@ -47,7 +47,8 @@ struct Probe {
         controlCenter=state.value("systemTray",false);
         visibleItems=state.value("visibleItems",std::size_t{0});pinnedCount=state.value("pinned",std::size_t{0});
         ++snapshots;
-        if(summonOnly&&state.value("saved",false)&&state.value("summonMode",std::string{})=="edge"&&
+        if(acrylicOnly&&state.value("saved",false)&&state.value("material","")=="acrylic")acrylicSaved=true;
+        if(summonOnly&&state.value("saved",false)&&state.value("summonMode",std::string{})=="shortcut"&&
            !state.value("summonEnabled",true))summonFinished=true;
         if(phase==0&&!state.value("saved",false)&&showRunning)initialDefault=true;
         if(phase==2&&!state.value("saved",false)&&!showRunning)reopenedDisabled=true;
@@ -74,12 +75,22 @@ struct Probe {
                 <<" savedOn="<<savedOn<<" manager="<<app->ManagerHandle()<<" showRunning="<<showRunning<<'\n';
             Check(false,"real Dock settings lifecycle finishes before deadline");app->Exit();return;
         }
+        if(acrylicOnly){
+            if(app->ManagerReady()&&acrylicSaved){
+                const auto stored=Read(preferences);
+                Check(stored.is_object()&&stored.value("acrylic",false)&&stored.value("pinned",std::vector<std::string>{})==pinned,
+                      "Dock Acrylic is saved without changing the existing pins");
+                phase=3;app->Exit();
+            }
+            return;
+        }
         if(summonOnly){
             if(app->ManagerReady()&&summonFinished){
                 const auto stored=Read(preferences);
                 Check(stored.is_object()&&!stored.value("summonEnabled",true)&&
-                    stored.value("summonMode",std::string{})=="edge"&&stored.value("summonShortcutCode",1)==0,
-                    "mode is persisted after hiding the controls and the shortcut is untouched");
+                    stored.value("summonMode",std::string{"shortcut"})=="shortcut"&&
+                    stored.value("summonShortcutCode",1)==0,
+                    "legacy edge mode is persisted as shortcut while preserving its shortcut value");
                 phase=3;app->Exit();
             }
             return;
@@ -120,14 +131,16 @@ int main(int argc,char** argv){
         std::to_wstring(GetCurrentProcessId());
     std::filesystem::create_directories(root);
     Probe probe;probe.preferences=root/L"dock.json";
+    probe.acrylicOnly=argc==2&&std::strcmp(argv[1],"--acrylic-only")==0;
     probe.summonOnly=argc==2&&std::strcmp(argv[1],"--summon-only")==0;
     probe.pinned={"C:\\LumeDockSettingsFixture\\first.exe","C:\\LumeDockSettingsFixture\\second.exe"};
     dock::Preferences seed;seed.enabled=seed.transparent=true;seed.pinned=probe.pinned;
     seed.controlCenter=seed.lumeVisible=true;
-    if(probe.summonOnly)seed.summonShortcutCode=0;
+    if(probe.summonOnly){seed.summonEnabled=true;seed.summonMode=dock::SummonMode::Edge;seed.summonShortcutCode=0;}
     std::string encoded;
     Check(dock::Encode(seed,encoded),"encode isolated Dock preferences");
     auto legacy=nlohmann::json::parse(encoded);legacy.erase("showRunning");legacy.erase("runningPreview");
+    if(probe.summonOnly)legacy["summonMode"]="edge";
     {std::ofstream output(probe.preferences,std::ios::binary);output<<legacy.dump();}
     shell::DesktopApplicationOptions options;options.verification=true;
     options.clockPreferencesPath=(root/L"clock.json").u8string();
@@ -149,8 +162,21 @@ int main(int argc,char** argv){
     options.radialVisible=options.notesVisible=options.minimizeVisible=false;
     options.dock.preferencesPath=probe.preferences.u8string();
     options.onMessage=[&](const auto& text){probe.Message(text);};
-    options.readyScript=probe.summonOnly?LR"JS((()=>{
-      let stage=0;
+    options.readyScript=probe.acrylicOnly?LR"JS((()=>{
+      let clicked=false;
+      const timer=setInterval(()=>{
+        const section=document.querySelector('[data-settings-scope="dock"]');
+        const settings=section?.querySelector('[data-tab="settings"]');
+        if(settings&&settings.getAttribute('aria-selected')!=='true'){settings.click();return;}
+        const material=section?.querySelector('[data-dock-material="acrylic"]');
+        if(!clicked&&material&&!material.disabled&&material.getAttribute('aria-disabled')!=='true'){
+          clicked=true;
+          material.click();
+        }
+      },40);
+      window.addEventListener('beforeunload',()=>clearInterval(timer),{once:true});
+    })();)JS":probe.summonOnly?LR"JS((()=>{
+      let clicked=false;
       const act=()=>{
         const section=document.querySelector('[data-settings-scope="dock"]');
         if(!section)return;
@@ -160,21 +186,9 @@ int main(int argc,char** argv){
         const modes=section.querySelector('[data-dock-summon-mode-row]');
         const hint=section.querySelector('[data-dock-summon-edge-hint]');
         const shortcut=section.querySelector('.dock-summon-shortcut-row');
-        if(!modes||!hint||!shortcut||!summon||summon.disabled||summon.getAttribute('aria-disabled')==='true')return;
-        if(stage===0&&summon.getAttribute('aria-checked')==='false'&&modes.hidden&&hint.hidden&&shortcut.hidden){
-          stage=1;summon.click();return;
-        }
-        const edge=modes.querySelector('[data-dock-summon-mode="edge"]');
-        if(!edge||modes.hidden||edge.disabled||edge.getAttribute('aria-disabled')==='true')return;
-        if(stage===1){
-          const key=modes.querySelector('[data-dock-summon-mode="shortcut"]');
-          if(key?.getAttribute('aria-pressed')==='true'&&!shortcut.hidden&&hint.hidden){
-            stage=2;edge.click();
-          }
-          return;
-        }
-        if(stage===2&&edge.getAttribute('aria-pressed')==='true'&&!hint.hidden&&shortcut.hidden){
-          stage=3;summon.click();
+        if(modes||hint||!shortcut||!summon||summon.disabled||summon.getAttribute('aria-disabled')==='true')return;
+        if(!clicked&&summon.getAttribute('aria-checked')==='true'&&!shortcut.hidden){
+          clicked=true;summon.click();
         }
       };
       const timer=setInterval(act,40);
@@ -227,8 +241,12 @@ int main(int argc,char** argv){
     const auto timer=SetTimer(nullptr,0,40,Tick);Check(timer!=0,"create Dock lifecycle driver");
     if(!timer)return 1;
     const auto result=app.Run();KillTimer(nullptr,timer);current=nullptr;
+    if(probe.acrylicOnly){
+        Check(result==0&&probe.phase==3&&probe.acrylicSaved,"Dock Acrylic selection crosses the real WebView bridge");
+        return passed?0:1;
+    }
     if(probe.summonOnly){
-        Check(result==0&&probe.phase==3&&probe.summonFinished,"summon mode and conditional controls round-trip through real WebView");
+        Check(result==0&&probe.phase==3&&probe.summonFinished,"legacy edge mode returns to the shortcut-only summon settings");
         Check(!DockWindow()&&!app.ManagerHandle(),"application exit releases Dock and manager windows");
         return passed?0:1;
     }

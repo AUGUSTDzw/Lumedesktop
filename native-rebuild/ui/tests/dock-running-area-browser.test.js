@@ -44,7 +44,7 @@ test('Dock running-area switch uses the real page, acknowledgement and saved sta
             removeEventListener:(_,listener)=>listeners.delete(listener),postMessage(command){
               runningAreaFixture.commands.push(command);
               if(command==='v1|ready')queueMicrotask(()=>{
-                emit({version:1,type:'app-settings-state',revision:1,language,balancedMode:true,autostart:false,
+                emit({version:1,type:'app-settings-state',revision:1,language,performanceSettings:{fullscreenBehavior:'pause',focusBehavior:'ignore',batteryBehavior:'ignore',powerSaverBehavior:'ignore',remoteDesktopBehavior:'pause',restartAfterLockScreen:false,displayPausePolicy:'per-display',algorithm:'grid'},autostart:false,
                   busy:false,error:'',update:{status:'idle',version:'',progress:0}});
                 const first={...state,result:'snapshot',saved:false,error:''};
                 // Exercise a pre-option host on first opening, then persisted
@@ -76,44 +76,23 @@ test('Dock running-area switch uses the real page, acknowledgement and saved sta
         const checkSummon=async()=>{
           const recorder=page.locator('[data-dock-summon-shortcut]'),clear=page.locator('[data-action="dock-summon-clear"]');
           const summon=page.locator('[data-action="dock-summon-enabled"]');
-          const choice=page.locator('[data-dock-summon-mode-row]');
-          const edgeMode=choice.locator('[data-dock-summon-mode="edge"]');
-          const shortcutMode=choice.locator('[data-dock-summon-mode="shortcut"]');
           const hint=page.locator('[data-dock-summon-edge-hint]');
+          assert.equal(await page.locator('[data-dock-summon-mode-row]').count(),0);
+          assert.equal(await hint.count(),0);
           assert.ok(await recorder.isHidden());
-          assert.ok(await choice.isHidden());
-          assert.ok(await hint.isHidden());
           assert.equal(await page.locator('details.settings-group > summary').count(),0);
           await summon.click();await page.evaluate(()=>runningAreaFixture.reply());
-          assert.equal(await shortcutMode.getAttribute('aria-pressed'),'true');
           assert.ok(await recorder.isVisible());assert.match(await recorder.innerText(),/Insert/i);
-          await edgeMode.click();
-          assert.equal(await page.evaluate(()=>runningAreaFixture.pending),'v1|dock|summonMode|edge');
-          await page.evaluate(()=>runningAreaFixture.reply());
-          assert.equal(await edgeMode.getAttribute('aria-pressed'),'true');
-          assert.ok(await recorder.isHidden());assert.ok(await hint.isVisible());
-          assert.equal(await hint.innerText(),language==='en'
-            ?'Move the pointer to the screen edge where the Dock is placed to show it.'
-            :'鼠标滑动到 Dock 所在的屏幕边缘即可唤出。');
-          assert.equal(await choice.locator('button').evaluateAll(buttons=>buttons.every(button=>
-            getComputedStyle(button).flexShrink==='0'&&button.scrollWidth<=button.clientWidth)),true,
-          'both segmented labels fit between the buttons');
-          await choice.locator('..').screenshot({path:path.join(harness.output,`dock-running-${language}-${width}-summon-edge.png`)});
           await summon.click();await page.evaluate(()=>runningAreaFixture.reply());
-          assert.ok(await choice.isHidden());assert.ok(await hint.isHidden());
+          assert.ok(await recorder.isHidden());
           await summon.click();await page.evaluate(()=>runningAreaFixture.reply());
-          assert.equal(await edgeMode.getAttribute('aria-pressed'),'true');
-          await shortcutMode.click();
-          assert.equal(await page.evaluate(()=>runningAreaFixture.pending),'v1|dock|summonMode|shortcut');
-          await page.evaluate(()=>runningAreaFixture.reply());
-          assert.ok(await hint.isHidden());
           assert.ok(await recorder.isVisible());assert.match(await recorder.innerText(),/Insert/i);
           await recorder.click();await recorder.press('Control+Alt+K');
           assert.equal(await page.evaluate(()=>runningAreaFixture.pending),'v1|dock|summonShortcut|843');
           await page.evaluate(()=>runningAreaFixture.reply());assert.match(await recorder.innerText(),/K/);
           await clear.click();assert.equal(await page.evaluate(()=>runningAreaFixture.pending),'v1|dock|summonShortcut|0');
           await page.evaluate(()=>runningAreaFixture.reply());assert.ok(await clear.isHidden());
-          report.cases.push('summon off by default, saved edge selection and hint, retained shortcut recorded and cleared');
+          report.cases.push('summon off by default, edge option hidden, shortcut recorded and cleared');
         };
         await page.goto(harness.origin);await openSettings();
         if(process.env.LUME_DOCK_SUMMON_ONLY==='1'){

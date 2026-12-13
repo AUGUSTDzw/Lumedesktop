@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(LumeNativeRebuild VERSION 1.1.6 LANGUAGES CXX)
+project(LumeNativeRebuild VERSION 1.1.7 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -13,6 +13,12 @@ endif()
 include(CTest)
 include(cmake/NativeWarnings.cmake)
 include(cmake/WebView2Sdk.cmake)
+
+set(LUME_SIGNED_TASKBAR_SOURCE "" CACHE PATH "Verified and signed taskbar payload prepared by the package script")
+set(lume_taskbar_source "${CMAKE_CURRENT_SOURCE_DIR}/vendor/taskbar-runtime/2026.1")
+if(LUME_SIGNED_TASKBAR_SOURCE)
+  set(lume_taskbar_source "${LUME_SIGNED_TASKBAR_SOURCE}")
+endif()
 
 include(cmake/LayerCore.cmake)
 include(cmake/LayerPlatform.cmake)
@@ -35,7 +41,7 @@ set(lume_acceptance_probe_targets
   lume-island-shape-mask-test lume-island-animation-updates-test lume-island-content-motion-test
   lume-today-todo-session-test lume-desktop-today-todo-test
   lume-dock-context-menu-test
-  lume-desktop-dock-settings-test
+  lume-desktop-dock-settings-test lume-acrylic-background-test
   lume-dock-interaction-test
   lume-dock-snapshot-cache-test
   lume-dock-reflection-test
